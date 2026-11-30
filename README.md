@@ -1,91 +1,59 @@
-# WebGIS RTH Gerbangkertosusila 🌿🗺️
+# SIP-RTH Surabaya — WebGIS Analisis Kebutuhan Ruang Terbuka Hijau Kota Surabaya
 
-Sistem Informasi Geografis berbasis Web interaktif untuk **Pemetaan Tematik Ruang Terbuka Hijau (RTH)** di kawasan metropolitan **Gerbangkertosusila** (Gresik, Bangkalan, Mojokerto, Surabaya, Sidoarjo, Lamongan).
+Sistem Pendukung Keputusan (*Decision Support System* / DSS) berbasis WebGIS untuk Pemerintah Kota Surabaya dalam mengevaluasi kecukupan **Ruang Terbuka Hijau (RTH)** pada **31 Kecamatan** berdasarkan peraturan perundang-undangan tata ruang Indonesia.
 
-Dibangun menggunakan stack modern: **Next.js (App Router)**, **Tailwind CSS**, **Leaflet.js**, dan **React Leaflet**.
-
----
-
-## 🌟 Fitur Utama
-
-1. **Peta Interaktif Full-Height Tanpa SSR Error:**
-   - Diintegrasikan menggunakan `next/dynamic` dengan opsi `{ ssr: false }` di [MapWrapper.tsx](file:///d:/gituhubripo/webgis-rth-gerbangkertosusila/src/components/MapWrapper.tsx).
-   - Dilengkapi fallback skeleton loader animasi saat modul client diinisialisasi.
-   - Menggunakan konfigurasi *Leaflet marker icon fix* untuk mencegah issue missing marker icon.
-
-2. **3 Pilihan Basemap (Layer Control):**
-   - **CartoDB Positron** (Default - terang & kontras tinggi)
-   - **OpenStreetMap Standard**
-   - **Esri World Imagery** (Citra Satelit Beresolusi Tinggi)
-
-3. **Data Spasial Tematik GeoJSON Terbuka:**
-   - `public/data/taman_kota.geojson`: Taman aktif publik & Alun-Alun (Surabaya, Gresik, Sidoarjo).
-   - `public/data/hutan_mangrove.geojson`: Kawasan sabuk hijau pesisir & Kebun Raya Mangrove (Wonorejo, Gunung Anyar, Sedati).
-   - `public/data/lapangan_olahraga.geojson`: Stadion & kompleks olahraga publik (GBT, Gelora 10 Nopember, Gelora Delta, dkk.).
-
-4. **Klasifikasi Pewarnaan Tematik & Interaktivitas:**
-   - **Taman Kota & Alun-Alun:** Fill `#2ECC71` (Lime/Hijau Cerah), stroke `#333333` 1px, opacity 0.65.
-   - **Hutan Kota & Mangrove:** Fill `#1B5E20` (Forest Green/Hijau Tua), stroke `#333333` 1px, opacity 0.65.
-   - **Lapangan Olahraga:** Fill `#FFA502` (Oranye/Kuning Kehijauan), stroke `#333333` 1px, opacity 0.65.
-   - **Hover Effect:** Outline berubah putih tebal `#ffffff` 2.5px dengan fillOpacity meningkat menjadi 0.85.
-   - **Popup Informatif:** Menampilkan nama objek, kategori RTH, kabupaten/kota, kecamatan, estimasi luas hektar, pengelola, fasilitas, dan tag OpenStreetMap (`osm_tag`).
-
-5. **Sidebar Responsif & Indikator UU 26/2007:**
-   - Ringkasan statistik waktu-nyata (jumlah area, total luas dalam Hektar).
-   - Indikator target 20% RTH Publik sesuai amanat UU Penataan Ruang.
-   - Pintasan navigasi cepat (*interactive fly-to*) ke titik-titik ikonik metropolitan.
-   - Profil kelompok pelaksana studio GIS & perencanaan wilayah.
+Dibangun menggunakan **Next.js (App Router)**, **React Leaflet**, **Leaflet.js**, dan **Tailwind CSS**.
 
 ---
 
-## 📁 Struktur Direktori Proyek
+## Dasar Peraturan & Rumus Analisis
 
-```
-webgis-rth-gerbangkertosusila/
-├── public/
-│   └── data/
-│       ├── taman_kota.geojson         # Data poligon GeoJSON Taman Kota & Alun-alun
-│       ├── hutan_mangrove.geojson     # Data poligon GeoJSON Hutan Kota & Mangrove
-│       └── lapangan_olahraga.geojson  # Data poligon GeoJSON Lapangan & Stadion
-├── src/
-│   ├── app/
-│   │   ├── globals.css                # Styling global, Tailwind, & Leaflet theme
-│   │   ├── layout.tsx                 # Root layout & Metadata SEO
-│   │   └── page.tsx                   # Layout utama responsif & sidebar navigasi
-│   └── components/
-│       ├── LeafletMap.tsx             # Komponen Leaflet client ('use client')
-│       └── MapWrapper.tsx             # Loader dynamic import (ssr: false)
-├── package.json
-└── README.md
+1. **UU No. 26 Tahun 2007 (Pasal 29) & Permen ATR/BPN No. 14 Tahun 2022:**
+   - Kewajiban penyediaan **RTH Publik minimal 20%** dari luas wilayah daratan tiap kecamatan.
+   - Menghitung target luas (Ha), persentase eksisting (%), dan defisit/surplus (Ha).
+2. **Permen PU No. 05/PRT/M/2008 & SNI 03-1733-2004:**
+   - Standar penyediaan RTH berbasis jumlah penduduk (**20 m²/jiwa** total RTH kota).
+   - Standar **Taman Kecamatan**: minimal **0,2 m²/jiwa** (atau minimal **2,4 Ha** per unit untuk melayani 120.000 jiwa), digunakan untuk menghitung estimasi jumlah unit taman yang perlu ditambah oleh pemerintah.
+
+---
+
+## Fitur Utama
+
+- **Peta Choropleth Interaktif 31 Kecamatan:**
+  - Mode *Target 20% Luas Wilayah* (UU 26/2007) dan *Rasio per Kapita* (Permen PU 05/2008).
+  - Klik kecamatan di peta untuk langsung melihat analisis kebutuhan dan rekomendasi lahan di panel samping.
+- **4 Layer Tematik RTH Kota Surabaya (`1.374` poligon terpetakan):**
+  - Taman Kota & Alun-Alun, Hutan Kota & Mangrove, Lapangan Olahraga & Rekreasi, serta RTH Pemakaman.
+- **Matriks Peringkat Prioritas 31 Kecamatan & Ekspor CSV:**
+  - Mengurutkan kecamatan dari kondisi paling kritis (defisit tinggi & penduduk padat) hingga terpenuhi, lengkap dengan fitur unduh laporan `.csv`.
+
+---
+
+## Struktur Dataset (`public/data/`)
+
+- `public/data/kecamatan_surabaya.geojson` — Poligon 31 Kecamatan Kota Surabaya beserta atribut demografi BPS dan agregat luas RTH per kategori.
+- `public/data/rth_surabaya.geojson` — Seluruh poligon RTH Kota Surabaya yang sudah dibersihkan dan di-*spatial-join* ke masing-masing kecamatan.
+- `scripts/prepare-surabaya-data.mjs` — Skrip Node.js untuk generasi batas kecamatan, *spatial join*, deduplikasi, dan agregasi data.
+
+---
+
+## Menjalankan Secara Lokal
+
+```bash
+npm install
+npm run dev
 ```
 
----
+Buka [http://localhost:3000](http://localhost:3000).
 
-## 🚀 Menjalankan Secara Lokal
+Untuk memperbarui atau memvalidasi ulang data GeoJSON:
 
-1. **Clone repository & install dependencies:**
-   ```bash
-   git clone https://github.com/taqiyyaindartono/webgis-rth-gerbangkertosusila.git
-   cd webgis-rth-gerbangkertosusila
-   npm install
-   ```
+```bash
+node scripts/prepare-surabaya-data.mjs
+```
 
-2. **Jalankan server pengembangan:**
-   ```bash
-   npm run dev
-   ```
-   Buka browser di [http://localhost:3000](http://localhost:3000).
+Untuk build produksi:
 
-3. **Uji build produksi (Vercel Ready):**
-   ```bash
-   npm run build
-   ```
-
----
-
-## 🌐 Deployment ke Vercel
-
-Repository ini telah dikonfigurasi agar siap langsung di-*deploy* ke Vercel:
-1. Hubungkan repository GitHub ini di dashboard [Vercel](https://vercel.com).
-2. Framework Preset akan otomatis terdeteksi sebagai **Next.js**.
-3. Klik **Deploy** tanpa perlu mengubah pengaturan build command (`npm run build`).
+```bash
+npm run build
+```

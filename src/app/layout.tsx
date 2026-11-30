@@ -2,21 +2,21 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'WebGIS RTH Gerbangkertosusila | Pemetaan Tematik Ruang Terbuka Hijau',
+  title: 'SIP-RTH Surabaya | WebGIS Analisis Kebutuhan RTH Kota Surabaya',
   description:
-    'Sistem Informasi Geografis Web interaktif untuk Pemetaan Tematik Ruang Terbuka Hijau (RTH) Kawasan Metropolitan Gerbangkertosusila (Gresik, Bangkalan, Mojokerto, Surabaya, Sidoarjo, Lamongan).',
+    'Sistem Pendukung Keputusan (DSS) Pemerintahan untuk Analisis Kecukupan & Kebutuhan Ruang Terbuka Hijau (RTH) 31 Kecamatan di Kota Surabaya berdasarkan UU 26/2007, Permen ATR/BPN 14/2022, dan Permen PU 05/2008.',
   keywords: [
     'WebGIS',
     'RTH',
-    'Gerbangkertosusila',
     'Surabaya',
     'Ruang Terbuka Hijau',
-    'Taman Kota',
-    'Hutan Mangrove',
+    'UU 26/2007',
+    'Permen PU 05/2008',
+    'DSS Tata Ruang',
     'Leaflet',
     'Next.js',
   ],
-  authors: [{ name: 'Tim Kolaborasi Perencanaan Wilayah & Kota Gerbangkertosusila' }],
+  authors: [{ name: 'Tim Studio GIS & Perencanaan Wilayah Kota' }],
 };
 
 export default function RootLayout({
@@ -30,12 +30,12 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
           rel="stylesheet"
         />
         <link rel="stylesheet" href="/leaflet.css" />
       </head>
-      <body className="h-full w-full overflow-hidden flex flex-col bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans">
+      <body className="h-full w-full overflow-hidden flex flex-col bg-slate-100 text-slate-900 font-sans">
         {children}
       </body>
     </html>
