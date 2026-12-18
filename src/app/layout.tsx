@@ -13,10 +13,10 @@ export const metadata: Metadata = {
     'UU 26/2007',
     'Permen PU 05/2008',
     'DSS Tata Ruang',
-    'Leaflet',
-    'Next.js',
+    'UPNVJT',
+    'Sistem Informasi Spasial',
   ],
-  authors: [{ name: 'Tim Studio GIS & Perencanaan Wilayah Kota' }],
+  authors: [{ name: 'Kelompok Sistem Informasi Spasial — Prodi Informatika FIK UPNVJT' }],
 };
 
 export default function RootLayout({

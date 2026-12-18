@@ -1,6 +1,44 @@
 export type RthStatus = 'terpenuhi' | 'mendekati' | 'kurang' | 'kritis';
 export type ChoroplethMode = 'uu26_persen' | 'permen_kapita' | 'none';
 
+export interface SearchPlaceItem {
+  id: string;
+  label: string;
+  sublabel: string;
+  type: 'kecamatan' | 'rth';
+  kecamatan: string;
+  kategori?: string;
+  coords?: [number, number];
+}
+
+export interface TeamMember {
+  name: string;
+  nim: string;
+}
+
+export const TEAM_MEMBERS: TeamMember[] = [
+  { name: 'Muhammad Khairul Fakih', nim: '24081010041' },
+  { name: 'Nur Azizah Dwi Kartini Putri', nim: '24081010161' },
+  { name: 'Naufal Fathan Akbar', nim: '24081010222' },
+  { name: 'Moch Khorifudin Ardiansyah', nim: '24081010244' },
+  { name: 'Taqiyya Indartono', nim: '24081010247' },
+  { name: 'Dandy Totti Firmansyah', nim: '24081010258' },
+];
+
+export const ACADEMIC_INFO = {
+  course: 'Sistem Informasi Spasial',
+  program: 'Program Studi Informatika',
+  faculty: 'Fakultas Ilmu Komputer',
+  university: 'UPN "Veteran" Jawa Timur (UPNVJT)',
+  bpsCitation: 'BPS Kota Surabaya (2024). Kota Surabaya Dalam Angka 2024.',
+  boundaryCitation:
+    'HDX / BPS Indonesia (2020). Subnational Administrative Boundaries Kode 3578 (31 Kecamatan / 154 Kelurahan).',
+  rthCitation:
+    'OpenStreetMap Contributors & Inventarisasi RTH Publik Pemkot Surabaya (2025/2026) — 1.374 poligon RTH.',
+  rthLimitation:
+    'Cakupan data RTH berbasis peta terbuka OSM & inventarisasi publik; RTH skala mikro (taman RT/halaman privat/jalur hijau sempit) berpotensi belum seluruhnya terdigitasi.',
+};
+
 export interface KecamatanProperties {
   kecamatan: string;
   wilayah: string;
@@ -76,6 +114,12 @@ export interface SurabayaSummary {
   totalDefisitAgregatKecamatanHa: number;
 }
 
+export interface LaymanAnalogy {
+  footballFieldsDeficit: number;
+  kapitaHeadline: string;
+  kapitaDetail: string;
+}
+
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -91,6 +135,45 @@ export function classifyStatusByKapita(m2PerJiwa: number): RthStatus {
   if (m2PerJiwa >= 10) return 'mendekati';
   if (m2PerJiwa >= 5) return 'kurang';
   return 'kritis';
+}
+
+// Terjemahkan metrik teknis ke analogi ruang sehari-hari (1 lapangan sepak bola ≈ 0,7 Ha)
+export function getLaymanAnalogy(defisitHa: number, rthPerKapitaM2: number): LaymanAnalogy {
+  const footballFieldsDeficit = defisitHa > 0 ? Math.max(1, Math.round(defisitHa / 0.7)) : 0;
+
+  if (rthPerKapitaM2 < 2) {
+    return {
+      footballFieldsDeficit,
+      kapitaHeadline: 'Lebih sempit dari 1 kasur single',
+      kapitaDetail: `Tiap warga rata-rata hanya mendapat ${rthPerKapitaM2.toLocaleString('id-ID')} m² (kasur single ≈ 2 m²; standar ideal 20 m²).`,
+    };
+  }
+  if (rthPerKapitaM2 < 5) {
+    return {
+      footballFieldsDeficit,
+      kapitaHeadline: 'Seluas kamar mandi kecil (±4 m²)',
+      kapitaDetail: `Jatah ruang hijau ${rthPerKapitaM2.toLocaleString('id-ID')} m²/orang masih jauh di bawah standar ideal 1 kamar luas (20 m²).`,
+    };
+  }
+  if (rthPerKapitaM2 < 10) {
+    return {
+      footballFieldsDeficit,
+      kapitaHeadline: 'Sekitar separuh kamar tidur standar',
+      kapitaDetail: `Jatah ${rthPerKapitaM2.toLocaleString('id-ID')} m²/orang kira-kira seluas kamar kos mini (3×3 m), target idealnya 20 m².`,
+    };
+  }
+  if (rthPerKapitaM2 < 20) {
+    return {
+      footballFieldsDeficit,
+      kapitaHeadline: 'Sekitar 1 kamar tidur standar (12–16 m²)',
+      kapitaDetail: `Jatah ${rthPerKapitaM2.toLocaleString('id-ID')} m²/orang mulai mendekati standar ideal 20 m² per warga.`,
+    };
+  }
+  return {
+    footballFieldsDeficit,
+    kapitaHeadline: 'Setara kamar tidur luas + teras (≥20 m²)',
+    kapitaDetail: `Jatah ${rthPerKapitaM2.toLocaleString('id-ID')} m²/orang telah memenuhi standar kenyamanan ruang hijau Permen PU 05/2008.`,
+  };
 }
 
 export const STATUS_META: Record<
@@ -351,4 +434,165 @@ export function exportAnalysisToCsv(analyses: KecamatanAnalysis[]): void {
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// Buka jendela cetak A4 Landscape bersih (siap Save as PDF) agar bebas dari artefak tile Leaflet
+export function printKecamatanReport(analyses: KecamatanAnalysis[]): void {
+  const sorted = [...analyses].sort((a, b) => b.prioritasScore - a.prioritasScore);
+  const summary = summarizeSurabaya(analyses);
+  const printedDate = new Date().toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+
+  const rowsHtml = sorted
+    .map((a, idx) => {
+      const meta = STATUS_META[a.status];
+      const selisih =
+        a.selisih20PersenHa >= 0
+          ? `+${a.selisih20PersenHa.toLocaleString('id-ID')}`
+          : a.selisih20PersenHa.toLocaleString('id-ID');
+      return `
+        <tr>
+          <td class="c">#${idx + 1}</td>
+          <td><strong>${escapeHtml(a.kecamatan)}</strong><div class="sub">${escapeHtml(a.wilayah)} (${a.jumlah_kelurahan || 0} Kel)</div></td>
+          <td class="r">${a.penduduk.toLocaleString('id-ID')}</td>
+          <td class="r">${a.luas_wilayah_ha.toLocaleString('id-ID')}</td>
+          <td class="r"><strong>${a.total_rth_ha.toLocaleString('id-ID')}</strong> (${a.persenRth}%)</td>
+          <td class="r">${a.target20PersenHa.toLocaleString('id-ID')}</td>
+          <td class="r ${a.selisih20PersenHa >= 0 ? 'ok' : 'bad'}">${selisih}</td>
+          <td class="r">${a.rthPerKapitaM2.toLocaleString('id-ID')}</td>
+          <td class="c"><span class="badge" style="color:${meta.color};border-color:${meta.fillColor};background:${meta.fillColor}18">${meta.shortLabel}</span></td>
+          <td>${a.standarTamanKecamatanUnit} Kec / ${a.standarTamanKelurahanUnit} Kel / ${a.standarTamanRwUnit} RW</td>
+          <td class="r">${a.rekomendasiUnitTaman > 0 ? `±${a.rekomendasiUnitTaman} unit` : 'Terpenuhi'}</td>
+        </tr>`;
+    })
+    .join('');
+
+  const teamHtml = TEAM_MEMBERS.map(
+    (m, i) => `<li>${i + 1}. ${escapeHtml(m.name)} (${escapeHtml(m.nim)})</li>`
+  ).join('');
+
+  const html = `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <title>Laporan Kebutuhan RTH 31 Kecamatan Kota Surabaya — SIP-RTH</title>
+  <style>
+    @page { size: A4 landscape; margin: 12mm; }
+    * { box-sizing: border-box; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; margin: 0; font-size: 10px; line-height: 1.4; }
+    header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #047857; padding-bottom: 8px; margin-bottom: 10px; }
+    h1 { font-size: 15px; margin: 0; color: #064e3b; }
+    .subtitle { font-size: 10.5px; color: #475569; margin-top: 2px; }
+    .meta { text-align: right; font-size: 9.5px; color: #475569; }
+    .kpi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+    .kpi-card { border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 9px; background: #f8fafc; }
+    .kpi-label { font-size: 9px; color: #64748b; text-transform: uppercase; letter-spacing: 0.03em; }
+    .kpi-val { font-size: 13px; font-weight: 700; margin-top: 2px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+    th, td { border: 1px solid #cbd5e1; padding: 4px 6px; }
+    th { background: #ecfdf5; color: #065f46; font-weight: 700; font-size: 9.2px; text-align: left; }
+    td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
+    td.c, th.c { text-align: center; }
+    .sub { font-size: 8.5px; color: #64748b; }
+    .ok { color: #047857; font-weight: 700; }
+    .bad { color: #b91c1c; font-weight: 700; }
+    .badge { display: inline-block; padding: 1px 6px; border-radius: 99px; border: 1px solid; font-weight: 700; font-size: 8.5px; }
+    .foot { display: grid; grid-template-columns: 1.5fr 1fr; gap: 12px; font-size: 9px; color: #334155; border-top: 1px solid #cbd5e1; padding-top: 8px; page-break-inside: avoid; }
+    .foot h3 { margin: 0 0 4px 0; font-size: 10px; color: #0f172a; }
+    ul { margin: 0; padding-left: 14px; columns: 2; }
+    @media print { .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>LAPORAN ANALISIS KEBUTUHAN RUANG TERBUKA HIJAU (RTH) KOTA SURABAYA</h1>
+      <div class="subtitle">Evaluasi 31 Kecamatan Berdasarkan UU No. 26/2007, Permen ATR/BPN 14/2022, Permen PU 05/2008 &amp; SNI 03-1733-2004</div>
+    </div>
+    <div class="meta">
+      <div><strong>SIP-RTH Surabaya</strong> &bull; Dicetak: ${escapeHtml(printedDate)}</div>
+      <div>${escapeHtml(ACADEMIC_INFO.course)} &bull; ${escapeHtml(ACADEMIC_INFO.program)} &bull; ${escapeHtml(ACADEMIC_INFO.university)}</div>
+    </div>
+  </header>
+
+  <section class="kpi">
+    <div class="kpi-card">
+      <div class="kpi-label">RTH Eksisting Kota Surabaya</div>
+      <div class="kpi-val">${summary.totalRthHa.toLocaleString('id-ID')} Ha (${summary.persenRthKota}%)</div>
+      <div class="sub">Luas Daratan: ${summary.totalLuasHa.toLocaleString('id-ID')} Ha · ${summary.totalObjekRth.toLocaleString('id-ID')} poligon</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Target 20% &amp; Defisit Kota</div>
+      <div class="kpi-val" style="color:#b91c1c">-${summary.defisitKotaHa.toLocaleString('id-ID')} Ha</div>
+      <div class="sub">Target Min. 20% UU 26/2007: ${summary.target20PersenKotaHa.toLocaleString('id-ID')} Ha</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Kepatuhan 31 Kecamatan</div>
+      <div class="kpi-val">${summary.jumlahTerpenuhi} Terpenuhi · ${summary.jumlahKritis} Kritis</div>
+      <div class="sub">${summary.jumlahMendekati} Mendekati · ${summary.jumlahKurang} Kurang</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Rasio Per Kapita Kota</div>
+      <div class="kpi-val">${summary.rthPerKapitaKotaM2.toLocaleString('id-ID')} m&sup2;/jiwa</div>
+      <div class="sub">Penduduk: ${summary.totalPenduduk.toLocaleString('id-ID')} jiwa (Target: 20 m&sup2;/jiwa)</div>
+    </div>
+  </section>
+
+  <table>
+    <thead>
+      <tr>
+        <th class="c">Rank</th>
+        <th>Kecamatan &amp; Wilayah</th>
+        <th class="r">Penduduk</th>
+        <th class="r">Luas (Ha)</th>
+        <th class="r">RTH Eksisting (Ha / %)</th>
+        <th class="r">Target 20% (Ha)</th>
+        <th class="r">Selisih (Ha)</th>
+        <th class="r">m&sup2;/Jiwa</th>
+        <th class="c">Status</th>
+        <th>Standar Unit Permen PU</th>
+        <th class="r">Tutup 20% (@2,4 Ha)</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+
+  <footer class="foot">
+    <div>
+      <h3>Sitasi Data &amp; Dasar Peraturan</h3>
+      <div>&bull; ${escapeHtml(ACADEMIC_INFO.bpsCitation)}</div>
+      <div>&bull; ${escapeHtml(ACADEMIC_INFO.boundaryCitation)}</div>
+      <div>&bull; ${escapeHtml(ACADEMIC_INFO.rthCitation)}</div>
+      <div>&bull; <em>Catatan cakupan:</em> ${escapeHtml(ACADEMIC_INFO.rthLimitation)}</div>
+    </div>
+    <div>
+      <h3>Tim Penyusun (${escapeHtml(ACADEMIC_INFO.faculty)} — ${escapeHtml(ACADEMIC_INFO.university)})</h3>
+      <ul>${teamHtml}</ul>
+    </div>
+  </footer>
+  <script>window.onload = () => { window.print(); };</script>
+</body>
+</html>`;
+
+  const win = window.open('', '_blank', 'width=1180,height=780');
+  if (!win) {
+    // shortcut: fallback if browser blocks pop-ups
+    window.print();
+    return;
+  }
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
 }

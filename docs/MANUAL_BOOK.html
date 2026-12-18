@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Book — SIP-RTH Surabaya (UPNVJT)</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 18mm 18mm 20mm 18mm;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Inter, Arial, sans-serif;
+      color: #0f172a;
+      background: #f1f5f9;
+      margin: 0;
+      padding: 24px 16px;
+      line-height: 1.6;
+      font-size: 11pt;
+    }
+    .toolbar {
+      max-width: 820px;
+      margin: 0 auto 16px auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #064e3b;
+      color: #ffffff;
+      padding: 12px 18px;
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(6, 78, 59, 0.2);
+    }
+    .toolbar button {
+      background: #ffffff;
+      color: #064e3b;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .toolbar button:hover { background: #ecfdf5; }
+    .doc {
+      max-width: 820px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 40px 46px;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+    .cover {
+      min-height: 820px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-bottom: 3px solid #047857;
+      padding-bottom: 24px;
+      margin-bottom: 32px;
+      page-break-after: always;
+    }
+    .cover-badge {
+      display: inline-block;
+      background: #ecfdf5;
+      color: #047857;
+      border: 1px solid #a7f3d0;
+      padding: 5px 12px;
+      border-radius: 99px;
+      font-weight: 700;
+      font-size: 11px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .cover h1 {
+      font-size: 28pt;
+      line-height: 1.2;
+      color: #064e3b;
+      margin: 18px 0 10px 0;
+    }
+    .cover .lead {
+      font-size: 13pt;
+      color: #475569;
+      margin: 0 0 24px 0;
+    }
+    .cover-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-left: 4px solid #047857;
+      border-radius: 8px;
+      padding: 16px 20px;
+    }
+    .cover-box h3 {
+      margin: 0 0 10px 0;
+      font-size: 11pt;
+      color: #065f46;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .team-table { width: 100%; border-collapse: collapse; margin: 0; font-size: 10.5pt; }
+    .team-table td, .team-table th {
+      border: 1px solid #cbd5e1;
+      padding: 6px 10px;
+      text-align: left;
+    }
+    .team-table th { background: #ecfdf5; color: #065f46; }
+    .cover-footer {
+      text-align: center;
+      padding-top: 18px;
+      border-top: 1px solid #e2e8f0;
+      font-weight: 700;
+      color: #1e293b;
+      font-size: 11pt;
+    }
+    .cover-footer span { display: block; font-weight: 500; color: #475569; font-size: 10pt; margin-top: 2px; }
+    h2 {
+      font-size: 15pt;
+      color: #064e3b;
+      border-bottom: 2px solid #d1fae5;
+      padding-bottom: 6px;
+      margin-top: 28px;
+      page-break-after: avoid;
+    }
+    h3 {
+      font-size: 11.5pt;
+      color: #0f172a;
+      margin-top: 16px;
+      margin-bottom: 6px;
+      page-break-after: avoid;
+    }
+    p { margin: 6px 0 10px 0; text-align: justify; }
+    ul, ol { margin: 6px 0 12px 0; padding-left: 22px; }
+    li { margin-bottom: 4px; }
+    table.data {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 16px 0;
+      font-size: 9.8pt;
+      page-break-inside: avoid;
+    }
+    table.data th, table.data td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    table.data th { background: #ecfdf5; color: #065f46; font-weight: 700; }
+    .formula {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-left: 4px solid #0284c7;
+      border-radius: 6px;
+      padding: 10px 14px;
+      margin: 10px 0;
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 9.8pt;
+      page-break-inside: avoid;
+    }
+    .callout {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-left: 4px solid #d97706;
+      border-radius: 6px;
+      padding: 10px 14px;
+      margin: 12px 0;
+      font-size: 10pt;
+      page-break-inside: avoid;
+    }
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-family: 'Consolas', monospace;
+      font-size: 9.5pt;
+      overflow-x: auto;
+      page-break-inside: avoid;
+    }
+    code {
+      font-family: 'Consolas', monospace;
+      background: #f1f5f9;
+      padding: 1px 4px;
+      border-radius: 4px;
+      font-size: 9.5pt;
+    }
+    pre code { background: transparent; padding: 0; color: inherit; }
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    .chapter-break { page-break-before: always; }
+    @media print {
+      body { background: #ffffff; padding: 0; }
+      .toolbar { display: none; }
+      .doc { max-width: none; padding: 0; box-shadow: none; border-radius: 0; }
+      .cover { min-height: 245mm; border-bottom: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div>
+      <strong>Manual Book — SIP-RTH Surabaya</strong>
+      <div style="font-size:12px; opacity:0.85;">Siap Cetak A4 Portrait (Ctrl+P &rarr; Save as PDF)</div>
+    </div>
+    <button onclick="window.print()">Cetak / Simpan PDF</button>
+  </div>
+
+  <main class="doc">
+    <!-- HALAMAN SAMPUL -->
+    <section class="cover">
+      <div>
+        <span class="cover-badge">Manual Book &amp; Dokumentasi Teknis WebGIS</span>
+        <h1>SIP-RTH SURABAYA</h1>
+        <p class="lead">
+          Sistem Informasi Geografis &amp; <em>Decision Support System</em> (DSS) Pemerintahan untuk Analisis Kebutuhan Ruang Terbuka Hijau 31 Kecamatan di Kota Surabaya
+        </p>
+
+        <div class="cover-box">
+          <h3>Tim Penyusun</h3>
+          <table class="team-table">
+            <thead>
+              <tr>
+                <th style="width:42px;">No.</th>
+                <th>Nama Anggota Kelompok</th>
+                <th style="width:150px;">NIM</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>1</td><td>Muhammad Khairul Fakih</td><td><code>24081010041</code></td></tr>
+              <tr><td>2</td><td>Nur Azizah Dwi Kartini Putri</td><td><code>24081010161</code></td></tr>
+              <tr><td>3</td><td>Naufal Fathan Akbar</td><td><code>24081010222</code></td></tr>
+              <tr><td>4</td><td>Moch Khorifudin Ardiansyah</td><td><code>24081010244</code></td></tr>
+              <tr><td>5</td><td>Taqiyya Indartono</td><td><code>24081010247</code></td></tr>
+              <tr><td>6</td><td>Dandy Totti Firmansyah</td><td><code>24081010258</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="cover-footer">
+        MATA KULIAH SISTEM INFORMASI SPASIAL
+        <span>Program Studi Informatika &bull; Fakultas Ilmu Komputer</span>
+        <span>Universitas Pembangunan Nasional &ldquo;Veteran&rdquo; Jawa Timur (UPNVJT)</span>
+      </div>
+    </section>
+
+    <!-- BAB 1 -->
+    <section>
+      <h2>BAB 1 &mdash; PROFIL SISTEM &amp; TUJUAN DSS PEMERINTAHAN</h2>
+      <h3>1.1 Latar Belakang</h3>
+      <p>
+        Kota Surabaya dengan luas daratan <strong>33.508 Ha</strong> dan populasi <strong>2.964.130 jiwa</strong> (BPS Kota Surabaya, 2024) menghadapi kesenjangan distribusi Ruang Terbuka Hijau (RTH) antarwilayah. Evaluasi RTH pada level kota saja sering menutupi ketimpangan di kecamatan padat penduduk di pusat, utara, dan selatan kota karena kontribusi besar kawasan konservasi mangrove di pesisir timur.
+      </p>
+      <h3>1.2 Tujuan Sistem</h3>
+      <ol>
+        <li>Mengukur kecukupan RTH publik secara objektif pada <strong>31 Kecamatan Kota Surabaya</strong> berdasarkan standar peraturan tata ruang nasional.</li>
+        <li>Menyusun peringkat <strong>prioritas intervensi pemerintah</strong> berdasarkan besarnya defisit lahan dan kepadatan penduduk terdampak.</li>
+        <li>Memetakan jangkauan layanan taman kota (<em>Service Area Buffer</em> 300 m &amp; 500 m) guna mendeteksi permukiman <em>blank spot</em>.</li>
+        <li>Menyediakan <strong>simulasi interaktif</strong> penambahan unit Taman Kecamatan (@2,4 Ha) serta laporan resmi siap cetak (PDF) dan ekspor CSV.</li>
+      </ol>
+      <h3>1.3 Arsitektur Teknologi</h3>
+      <ul>
+        <li><strong>Framework:</strong> Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4.</li>
+        <li><strong>Engine GIS:</strong> Leaflet.js &amp; React Leaflet (<em>client-only dynamic import</em> &amp; renderer Canvas).</li>
+        <li><strong>Basemap Bebas API Key:</strong> Esri World Light Gray Canvas + Reference, Esri World Street Map, dan Esri World Imagery.</li>
+      </ul>
+    </section>
+
+    <!-- BAB 2 -->
+    <section>
+      <h2>BAB 2 &mdash; DASAR HUKUM &amp; RUMUS PERHITUNGAN</h2>
+      <h3>2.1 UU No. 26 Tahun 2007 (Pasal 29) &amp; Permen ATR/BPN No. 14 Tahun 2022</h3>
+      <p>Mewajibkan penyediaan <strong>RTH Publik minimal 20%</strong> dari luas wilayah daratan (total 30% termasuk 10% RTH Privat).</p>
+      <div class="formula">
+        Target 20% (Ha) &nbsp;&nbsp;= 0,20 &times; Luas Wilayah Kecamatan (Ha)<br />
+        Persen RTH (%) &nbsp;&nbsp;&nbsp;= (Total RTH Eksisting / Luas Wilayah) &times; 100%<br />
+        Selisih / Defisit = Total RTH Eksisting &minus; Target 20% &nbsp;(negatif = defisit)
+      </div>
+
+      <h3>2.2 Permen PU No. 05/PRT/M/2008 &amp; SNI 03-1733-2004</h3>
+      <div class="formula">
+        RTH per Kapita (m&sup2;/jiwa) &nbsp;= (Total RTH Eksisting Ha &times; 10.000) / Jumlah Penduduk<br />
+        Target Ideal Kota &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= 20 m&sup2;/jiwa<br />
+        Standar Taman Kecamatan &nbsp;&nbsp;= 1 unit (2,4 Ha) per 120.000 jiwa (0,2 m&sup2;/jiwa)<br />
+        Standar Taman Kelurahan &nbsp;&nbsp;= 1 unit (0,9 Ha) per 30.000 jiwa (radius layanan 500 m)<br />
+        Standar Taman RW &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= 1 unit (0,125 Ha) per 2.500 jiwa (radius layanan 300 m)<br />
+        Estimasi Unit Tutup 20% &nbsp;&nbsp;= ceil(Defisit 20% Ha / 2,4 Ha)
+      </div>
+
+      <h3>2.3 Klasifikasi Status Kecukupan &amp; Skor Prioritas</h3>
+      <table class="data">
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Ambang % Luas</th>
+            <th>Ambang m&sup2;/Jiwa</th>
+            <th>Warna Peta</th>
+            <th>Arah Kebijakan</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Terpenuhi</strong></td>
+            <td>&ge; 20%</td>
+            <td>&ge; 20 m&sup2;/jiwa</td>
+            <td><span class="dot" style="background:#10b981;"></span>Hijau</td>
+            <td>Konservasi RTH eksisting &amp; pemerataan akses</td>
+          </tr>
+          <tr>
+            <td><strong>Mendekati</strong></td>
+            <td>10% &ndash; 19,99%</td>
+            <td>10 &ndash; 19,99 m&sup2;/jiwa</td>
+            <td><span class="dot" style="background:#f59e0b;"></span>Kuning</td>
+            <td>Penguatan taman aktif &amp; sabuk hijau</td>
+          </tr>
+          <tr>
+            <td><strong>Kurang</strong></td>
+            <td>5% &ndash; 9,99%</td>
+            <td>5 &ndash; 9,99 m&sup2;/jiwa</td>
+            <td><span class="dot" style="background:#f97316;"></span>Oranye</td>
+            <td>Defisit signifikan, perlu pembebasan lahan</td>
+          </tr>
+          <tr>
+            <td><strong>Kritis</strong></td>
+            <td>&lt; 5%</td>
+            <td>&lt; 5 m&sup2;/jiwa</td>
+            <td><span class="dot" style="background:#ef4444;"></span>Merah</td>
+            <td>Prioritas intervensi darurat pemerintah</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="formula">
+        Skor Prioritas = ((max(0, 20 &minus; Persen RTH) / 20) &times; 70) + ((Penduduk / 100.000) &times; 30)
+      </div>
+
+      <h3>2.4 Terjemahan "Bahasa Awam"</h3>
+      <ul>
+        <li><strong>Defisit Lahan &rarr; Lapangan Sepak Bola:</strong> <code>Defisit (Ha) / 0,7 Ha</code> (1 lapangan FIFA &approx; 0,7 Ha).</li>
+        <li><strong>Rasio m&sup2;/Jiwa &rarr; Ukuran Ruang:</strong> <code>&lt;2 m&sup2;</code> (lebih sempit dari kasur single), <code>2&ndash;5 m&sup2;</code> (kamar mandi kecil), <code>5&ndash;10 m&sup2;</code> (separuh kamar tidur standar), <code>10&ndash;20 m&sup2;</code> (1 kamar tidur standar), <code>&ge;20 m&sup2;</code> (kamar tidur luas + teras).</li>
+      </ul>
+    </section>
+
+    <!-- BAB 3 -->
+    <section class="chapter-break">
+      <h2>BAB 3 &mdash; STRUKTUR DATASET SPASIAL &amp; SITASI AKADEMIK</h2>
+      <table class="data">
+        <thead>
+          <tr>
+            <th>File Dataset (WGS 84 / EPSG:4326)</th>
+            <th>Cakupan</th>
+            <th>Atribut Utama</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>public/data/kecamatan_surabaya.geojson</code></td>
+            <td><strong>31 Kecamatan</strong> (dissolve 154 kelurahan)</td>
+            <td><code>kecamatan</code>, <code>wilayah</code>, <code>jumlah_kelurahan</code>, <code>luas_wilayah_ha</code>, <code>penduduk</code>, luas &amp; jumlah 4 kategori RTH, <code>total_rth_ha</code>.</td>
+          </tr>
+          <tr>
+            <td><code>public/data/rth_surabaya.geojson</code></td>
+            <td><strong>1.374 Poligon RTH</strong></td>
+            <td>Taman Kota (491), Hutan/Mangrove (186), Lapangan Olahraga (608), Pemakaman (89) &mdash; seluruhnya terikat ke nama kecamatan lewat <em>spatial join</em>.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Ringkasan Agregat Kota Surabaya Saat Ini</h3>
+      <ul>
+        <li>Total Luas Wilayah Daratan: <strong>33.508 Ha</strong> (31 Kecamatan / 154 Kelurahan).</li>
+        <li>Total Penduduk: <strong>2.964.130 jiwa</strong>.</li>
+        <li>Total RTH Terpetakan: <strong>2.284,71 Ha</strong> (<strong>6,82%</strong> luas kota | <strong>7,71 m&sup2;/jiwa</strong>).</li>
+        <li>Target 20% UU 26/2007: <strong>6.701,60 Ha</strong> (Defisit agregat kota: <strong>4.416,89 Ha</strong>).</li>
+      </ul>
+
+      <div class="callout">
+        <strong>Sitasi Akademik &amp; Batasan Data:</strong><br />
+        1. BPS Kota Surabaya (2024). <em>Kota Surabaya Dalam Angka 2024</em>.<br />
+        2. HDX / BPS Indonesia (2020). <em>Subnational Administrative Boundaries Kode 3578</em>.<br />
+        3. OpenStreetMap Contributors &amp; Inventarisasi RTH Publik Pemkot Surabaya (2025/2026).<br />
+        <em>Catatan cakupan:</em> Data poligon RTH bersumber dari peta terbuka OSM dan inventarisasi publik sehingga RTH skala mikro (taman RT, halaman privat, jalur hijau sempit) berpotensi belum seluruhnya terdigitasi.
+      </div>
+    </section>
+
+    <!-- BAB 4 -->
+    <section>
+      <h2>BAB 4 &mdash; PANDUAN PENGGUNAAN FITUR (DESKTOP &amp; MOBILE)</h2>
+      <h3>4.1 Panduan Tampilan Desktop</h3>
+      <ol>
+        <li><strong>Pencarian Cepat (Floating Search Bar):</strong> Ketik nama kecamatan (mis. <code>Kenjeran</code>) atau taman (mis. <code>Taman Bungkul</code>) di kolom atas peta untuk langsung terbang (<em>fly-to</em>) ke lokasi.</li>
+        <li><strong>Tombol <code>? Cara Baca</code>:</strong> Membuka panduan visual 3 langkah bagi masyarakat awam atau penguji.</li>
+        <li><strong>Panel Analisis &amp; Simulasi (Kiri):</strong> Menampilkan <em>Ringkasan Bahasa Awam</em>, bar progres UU 26/2007 &amp; Permen PU 05/2008, hirarki unit taman, slider <strong>Simulasi Tambah Taman (@2,4 Ha)</strong>, rekomendasi pemerintah, serta komposisi 4 kategori RTH.</li>
+        <li><strong>Kontrol Peta &amp; Legenda (Kanan Atas):</strong> Mengganti mode choropleth (<code>Target 20%</code> / <code>m&sup2;/Jiwa</code> / <code>Poligon RTH</code>), mengaktifkan <strong>Radius Jangkauan Taman (300 m RW / 500 m Kel)</strong>, mengganti peta dasar, dan mengatur layer/label.</li>
+        <li><strong>Matriks 31 Kecamatan, CSV &amp; Cetak PDF:</strong> Klik tombol <code>Tabel 31 Kec</code> untuk melihat seluruh kecamatan, menyaring/mengurutkan, mengunduh <code>.csv</code>, atau mencetak laporan A4 Landscape via <code>Cetak / PDF</code>.</li>
+      </ol>
+
+      <h3>4.2 Panduan Tampilan Mobile (&lt; 768 px)</h3>
+      <ul>
+        <li><strong>Bottom Sheet 2-Mode:</strong> Mulai dalam mode ringkas (1 baris nama wilayah, % RTH, dan status) sehingga <strong>&gt;80% layar tetap menampilkan peta</strong>. Ketuk <code>Detail &uarr;</code> untuk memperluas panel.</li>
+        <li><strong>Zoom Otomatis Terpusat:</strong> Pemilihan kecamatan menyesuaikan padding layar kecil agar wilayah tepat di tengah layar HP.</li>
+        <li><strong>Card View Tabel 31 Kecamatan:</strong> Tabel 11 kolom otomatis berubah menjadi daftar kartu vertikal agar nyaman digulir tanpa geser horizontal.</li>
+      </ul>
+
+      <h3>4.3 Skenario Presentasi di Depan Dosen</h3>
+      <ol>
+        <li>Mulai dari tampilan agregat Kota Surabaya (6,82%) lalu klik <code>? Cara Baca</code> singkat.</li>
+        <li>Cari <code>Tambaksari</code> atau <code>Tegalsari</code> via kolom cari &rarr; paparkan status Kritis, analogi lapangan sepak bola, dan kebutuhan unit taman Permen PU 05/2008.</li>
+        <li>Aktifkan <code>Radius Jangkauan Taman &rarr; 500m Kel</code> untuk menyoroti permukiman <em>blank spot</em>.</li>
+        <li>Geser slider <code>Simulasi Tambah Taman</code> untuk memperlihatkan proyeksi dampak kebijakan secara langsung.</li>
+        <li>Buka <code>Tabel 31 Kec</code> lalu tunjukkan fitur <code>Cetak / PDF</code> dan <code>Unduh CSV</code>.</li>
+      </ol>
+    </section>
+
+    <!-- BAB 5 -->
+    <section class="chapter-break">
+      <h2>BAB 5 &mdash; INSTALASI LOKAL &amp; DEPLOYMENT VERCEL</h2>
+      <h3>5.1 Instalasi &amp; Menjalankan Secara Lokal (Node.js 20+)</h3>
+      <pre><code>git clone https://github.com/taqiyyaindartono/webgis-rth-gerbangkertosusila.git
+cd webgis-rth-gerbangkertosusila
+npm install
+npm run dev</code></pre>
+      <p>Akses aplikasi melalui browser di <code>http://localhost:3000</code>. Untuk uji kualitas &amp; build produksi:</p>
+      <pre><code>npm run lint
+npm run build
+npm run start</code></pre>
+
+      <h3>5.2 Deployment ke Vercel</h3>
+      <ol>
+        <li>Buka dashboard Vercel, pilih <strong>Add New &rarr; Project</strong>, lalu pilih repository GitHub proyek.</li>
+        <li>Gunakan pengaturan bawaan: Framework <code>Next.js</code>, Build Command <code>npm run build</code>.</li>
+        <li>Klik <strong>Deploy</strong>. Tidak diperlukan <em>environment variable</em> maupun API key basemap.</li>
+      </ol>
+    </section>
+
+    <!-- BAB 6 -->
+    <section>
+      <h2>BAB 6 &mdash; GLOSARIUM ISTILAH</h2>
+      <table class="data">
+        <thead>
+          <tr><th style="width:180px;">Istilah</th><th>Definisi Ringkas</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>RTH</strong></td><td>Ruang Terbuka Hijau; area terbuka tempat tumbuh tanaman baik alamiah maupun ditanam (UU 26/2007).</td></tr>
+          <tr><td><strong>DSS</strong></td><td><em>Decision Support System</em>; sistem pendukung keputusan berbasis data untuk prioritas kebijakan pemerintah.</td></tr>
+          <tr><td><strong>Choropleth</strong></td><td>Peta tematik yang mewarnai wilayah administrasi berdasarkan kelas indikator numerik.</td></tr>
+          <tr><td><strong>Service Area Buffer</strong></td><td>Lingkaran radius pelayanan taman (300 m RW / 500 m Kelurahan) untuk melihat cakupan layanan.</td></tr>
+          <tr><td><strong>Blank Spot</strong></td><td>Kawasan permukiman di luar radius jangkauan layanan taman kota/kelurahan eksisting.</td></tr>
+          <tr><td><strong>Spatial Join</strong></td><td>Operasi GIS untuk menghubungkan poligon RTH dengan kecamatan tempat poligon tersebut berada.</td></tr>
+          <tr><td><strong>WGS 84 (EPSG:4326)</strong></td><td>Sistem referensi koordinat geografis lintang-bujur standar internasional untuk data GeoJSON.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- BAB 7 -->
+    <section>
+      <h2>BAB 7 &mdash; TROUBLESHOOTING</h2>
+      <table class="data">
+        <thead>
+          <tr><th>Kendala</th><th>Penyebab Umum</th><th>Solusi</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Basemap tidak tampil</td>
+            <td>Koneksi internet putus atau tile server tertahan jaringan</td>
+            <td>Cek koneksi internet, coba ganti Peta Dasar (<code>Ringkas</code>/<code>Jalan</code>/<code>Satelit</code>), lalu hard refresh (<code>Ctrl+Shift+R</code>).</td>
+          </tr>
+          <tr>
+            <td>Cetak / PDF tidak muncul</td>
+            <td>Browser memblokir jendela <em>pop-up</em></td>
+            <td>Izinkan <em>pop-up</em> untuk situs aplikasi di bar alamat browser lalu klik ulang <strong>Cetak / PDF</strong>.</td>
+          </tr>
+          <tr>
+            <td>Build gagal <code>EPERM</code> (Windows)</td>
+            <td>Folder <code>.next</code> terkunci oleh proses dev server atau antivirus</td>
+            <td>Hentikan <code>npm run dev</code> (<code>Ctrl+C</code>), lalu jalankan kembali <code>npm run build</code>.</td>
+          </tr>
+          <tr>
+            <td>Panel legenda menutup peta di HP</td>
+            <td>Panel kanan sedang terbuka penuh</td>
+            <td>Ketuk panah atas (<code>^</code>) pada judul <strong>Kontrol Peta &amp; Legenda</strong> agar menciut menjadi tombol <code>Legenda</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>

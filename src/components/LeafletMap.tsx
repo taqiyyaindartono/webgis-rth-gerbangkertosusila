@@ -6,6 +6,8 @@ import {
   TileLayer,
   GeoJSON,
   Marker,
+  Circle,
+  LayerGroup,
   ScaleControl,
   useMap,
 } from 'react-leaflet';
@@ -17,26 +19,36 @@ import {
   ChevronUp,
   Maximize2,
   Tag,
+  Radar,
 } from 'lucide-react';
 import {
   analyzeKecamatan,
+  escapeHtml,
   STATUS_META,
   type ChoroplethMode,
   type KecamatanAnalysis,
   type KecamatanProperties,
+  type SearchPlaceItem,
 } from '@/lib/rthAnalysis';
 
-// Strict bounding box for Kota Surabaya with comfortable panning margin
 const SURABAYA_BOUNDS: L.LatLngBoundsExpression = [
   [-7.42, 112.50],
   [-7.12, 112.92],
 ];
 
-// Slightly shifted west so Surabaya sits centered in the open canvas next to the left inspector sheet
-const DEFAULT_CENTER: [number, number] = [-7.272, 112.715];
-const DEFAULT_ZOOM = 12;
+const DEFAULT_CENTER_DESKTOP: [number, number] = [-7.272, 112.715];
+const DEFAULT_CENTER_MOBILE: [number, number] = [-7.272, 112.735];
 const MIN_ZOOM = 11;
 const MAX_ZOOM = 18;
+
+const GENERIC_RTH_NAMES = new Set([
+  'lapangan olahraga publik',
+  'taman & ruang terbuka hijau',
+  'hutan kota & sabuk hijau',
+  'taman kota & alun-alun',
+  'kawasan hutan lindung / mangrove',
+  'rth pemakaman umum',
+]);
 
 const THEMATIC_STYLES = {
   taman: {
@@ -77,6 +89,35 @@ const THEMATIC_STYLES = {
     fillOpacity: 0.95,
   },
 };
+
+function isMobileViewport(): boolean {
+  return typeof window !== 'undefined' && window.innerWidth < 768;
+}
+
+function getDefaultView(): { center: [number, number]; zoom: number } {
+  return isMobileViewport()
+    ? { center: DEFAULT_CENTER_MOBILE, zoom: 11 }
+    : { center: DEFAULT_CENTER_DESKTOP, zoom: 12 };
+}
+
+function getFeatureCentroidLatLng(feat: Feature): [number, number] | null {
+  if (!feat.geometry || !('coordinates' in feat.geometry)) return null;
+  let sumLng = 0;
+  let sumLat = 0;
+  let count = 0;
+  const walk = (coords: unknown) => {
+    if (!Array.isArray(coords) || coords.length === 0) return;
+    if (typeof coords[0] === 'number' && typeof coords[1] === 'number') {
+      sumLng += coords[0];
+      sumLat += coords[1];
+      count++;
+      return;
+    }
+    for (const c of coords) walk(c);
+  };
+  walk(feat.geometry.coordinates);
+  return count > 0 ? [sumLat / count, sumLng / count] : null;
+}
 
 function calculateFeatureAreaHa(feat: Feature): number {
   if (typeof feat.properties?.luas_ha === 'number' && feat.properties.luas_ha > 0) {
@@ -183,25 +224,35 @@ function MapController({
     }
   }, [target, map]);
 
+  const prevKecamatanRef = useRef(selectedKecamatan);
+
   useEffect(() => {
+    const kecChanged = prevKecamatanRef.current !== selectedKecamatan;
+    prevKecamatanRef.current = selectedKecamatan;
+    if (target) return;
+
     if (selectedKecamatan === 'all') {
-      map.flyTo(DEFAULT_CENTER, DEFAULT_ZOOM, { duration: 0.9 });
+      if (!kecChanged) return;
+      const def = getDefaultView();
+      map.flyTo(def.center, def.zoom, { duration: 0.9 });
       return;
     }
     const bounds = kecamatanBoundsMap.get(selectedKecamatan);
     if (bounds) {
+      const mobile = isMobileViewport();
       map.flyToBounds(bounds, {
-        paddingTopLeft: [410, 48],
-        paddingBottomRight: [320, 48],
+        paddingTopLeft: mobile ? [20, 68] : [410, 56],
+        paddingBottomRight: mobile ? [20, 96] : [320, 48],
         maxZoom: 14,
         duration: 0.95,
       });
     }
-  }, [selectedKecamatan, kecamatanBoundsMap, map]);
+  }, [selectedKecamatan, kecamatanBoundsMap, map, target]);
 
   useEffect(() => {
     if (resetTrigger > 0) {
-      map.flyTo(DEFAULT_CENTER, DEFAULT_ZOOM, { duration: 0.9 });
+      const def = getDefaultView();
+      map.flyTo(def.center, def.zoom, { duration: 0.9 });
     }
   }, [resetTrigger, map]);
 
@@ -218,6 +269,7 @@ export interface LeafletMapProps {
   resetViewTrigger?: number;
   onResetAll?: () => void;
   onKecamatanDataLoaded?: (analyses: KecamatanAnalysis[]) => void;
+  onSearchIndexLoaded?: (items: SearchPlaceItem[]) => void;
   isSidebarOpen?: boolean;
 }
 
@@ -231,35 +283,45 @@ export default function LeafletMap({
   resetViewTrigger = 0,
   onResetAll,
   onKecamatanDataLoaded,
+  onSearchIndexLoaded,
   isSidebarOpen = true,
 }: LeafletMapProps) {
+  const initialView = useMemo(() => getDefaultView(), []);
   const [mapInstance, setMapInstance] = useState<L.Map | null>(null);
-  const [currentZoom, setCurrentZoom] = useState(DEFAULT_ZOOM);
+  const [currentZoom, setCurrentZoom] = useState(initialView.zoom);
   const [rawTaman, setRawTaman] = useState<Feature[]>([]);
   const [rawMangrove, setRawMangrove] = useState<Feature[]>([]);
   const [rawOlahraga, setRawOlahraga] = useState<Feature[]>([]);
   const [rawPemakaman, setRawPemakaman] = useState<Feature[]>([]);
   const [kecamatanGeoJson, setKecamatanGeoJson] = useState<FeatureCollection | null>(null);
+  const [analysisList, setAnalysisList] = useState<KecamatanAnalysis[]>([]);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
-  // Verified API-key-free Esri basemaps
   const [activeBasemap, setActiveBasemap] = useState<'canvas' | 'street' | 'satellite'>('canvas');
   const [showBoundaries, setShowBoundaries] = useState(true);
   const [showLabels, setShowLabels] = useState(true);
+  // Permen PU 05/2008 service area buffer: 0 = Off, 300m = Skala RW, 500m = Skala Kelurahan
+  const [serviceRadius, setServiceRadius] = useState<0 | 300 | 500>(0);
   const [visibleLayers, setVisibleLayers] = useState({
     taman: true,
     mangrove: true,
     olahraga: true,
     pemakaman: true,
   });
+  // Collapse legend panel below lg (< 1024px) so search bar never collides on tablets/phones
   const [isPanelCollapsed, setIsPanelCollapsed] = useState(
-    () => typeof window !== 'undefined' && window.innerWidth < 768
+    () => typeof window !== 'undefined' && window.innerWidth < 1024
   );
 
   const onKecamatanDataLoadedRef = useRef(onKecamatanDataLoaded);
   useEffect(() => {
     onKecamatanDataLoadedRef.current = onKecamatanDataLoaded;
   }, [onKecamatanDataLoaded]);
+
+  const onSearchIndexLoadedRef = useRef(onSearchIndexLoaded);
+  useEffect(() => {
+    onSearchIndexLoadedRef.current = onSearchIndexLoaded;
+  }, [onSearchIndexLoaded]);
 
   useEffect(() => {
     let isMounted = true;
@@ -285,13 +347,45 @@ export default function LeafletMap({
         const mangroveFeats: Feature[] = [];
         const olahragaFeats: Feature[] = [];
         const pemakamanFeats: Feature[] = [];
+        const searchItems: SearchPlaceItem[] = [];
+        const seenRthSearch = new Set<string>();
 
-        (rthData.features || []).forEach((feat) => {
-          const kat = feat.properties?.kategori;
+        (rthData.features || []).forEach((feat, idx) => {
+          const kat = (feat.properties?.kategori as string) || 'taman';
           if (kat === 'mangrove') mangroveFeats.push(feat);
           else if (kat === 'olahraga') olahragaFeats.push(feat);
           else if (kat === 'pemakaman') pemakamanFeats.push(feat);
           else tamanFeats.push(feat);
+
+          const rawName = ((feat.properties?.name as string) || '').trim();
+          const kec = ((feat.properties?.kecamatan as string) || '').trim();
+          const normName = rawName.toLowerCase();
+          if (rawName && !GENERIC_RTH_NAMES.has(normName)) {
+            const dedupKey = `${normName}::${kec.toLowerCase()}`;
+            if (!seenRthSearch.has(dedupKey)) {
+              const centroid = getFeatureCentroidLatLng(feat);
+              if (centroid) {
+                seenRthSearch.add(dedupKey);
+                searchItems.push({
+                  id: `rth-${idx}`,
+                  label: rawName,
+                  sublabel: `Kec. ${kec || 'Surabaya'} · ${
+                    kat === 'mangrove'
+                      ? 'Hutan/Mangrove'
+                      : kat === 'olahraga'
+                      ? 'Olahraga'
+                      : kat === 'pemakaman'
+                      ? 'Pemakaman'
+                      : 'Taman Kota'
+                  }`,
+                  type: 'rth',
+                  kecamatan: kec || 'all',
+                  kategori: kat,
+                  coords: centroid,
+                });
+              }
+            }
+          }
         });
 
         const analyses = (kecData.features || []).map((f) =>
@@ -300,13 +394,13 @@ export default function LeafletMap({
 
         if (isMounted) {
           setKecamatanGeoJson(kecData);
+          setAnalysisList(analyses);
           setRawTaman(tamanFeats);
           setRawMangrove(mangroveFeats);
           setRawOlahraga(olahragaFeats);
           setRawPemakaman(pemakamanFeats);
-          if (onKecamatanDataLoadedRef.current) {
-            onKecamatanDataLoadedRef.current(analyses);
-          }
+          onKecamatanDataLoadedRef.current?.(analyses);
+          onSearchIndexLoadedRef.current?.(searchItems);
         }
       } catch (err: unknown) {
         if (isMounted) {
@@ -321,13 +415,6 @@ export default function LeafletMap({
       isMounted = false;
     };
   }, []);
-
-  const analysisList = useMemo(() => {
-    if (!kecamatanGeoJson) return [];
-    return kecamatanGeoJson.features.map((f) =>
-      analyzeKecamatan(f.properties as unknown as KecamatanProperties)
-    );
-  }, [kecamatanGeoJson]);
 
   const analysisMap = useMemo(() => {
     const map = new Map<string, KecamatanAnalysis>();
@@ -362,6 +449,17 @@ export default function LeafletMap({
   const olahragaFeatures = useMemo(() => rawOlahraga.filter(isMatchKecamatan), [rawOlahraga, isMatchKecamatan]);
   const pemakamanFeatures = useMemo(() => rawPemakaman.filter(isMatchKecamatan), [rawPemakaman, isMatchKecamatan]);
 
+  // Centroids of parks for Permen PU 05/2008 service area buffer (300m / 500m)
+  const tamanCentroids = useMemo(() => {
+    if (serviceRadius === 0) return [];
+    const pts: Array<{ key: string; center: [number, number] }> = [];
+    tamanFeatures.forEach((feat, idx) => {
+      const c = getFeatureCentroidLatLng(feat);
+      if (c) pts.push({ key: `buf-${idx}-${c[0].toFixed(4)}-${c[1].toFixed(4)}`, center: c });
+    });
+    return pts;
+  }, [tamanFeatures, serviceRadius]);
+
   const tamanData = useMemo(
     () => (tamanFeatures.length > 0 ? ({ type: 'FeatureCollection', features: tamanFeatures } as GeoJsonObject) : null),
     [tamanFeatures]
@@ -389,7 +487,8 @@ export default function LeafletMap({
 
   const handleResetView = useCallback(() => {
     if (mapInstance) {
-      mapInstance.flyTo(DEFAULT_CENTER, DEFAULT_ZOOM, { duration: 0.9 });
+      const def = getDefaultView();
+      mapInstance.flyTo(def.center, def.zoom, { duration: 0.9 });
     }
     if (onResetAll) onResetAll();
   }, [mapInstance, onResetAll]);
@@ -414,23 +513,28 @@ export default function LeafletMap({
       }
 
       const displayLuas = areaHa > 0 ? `${areaHa.toLocaleString('id-ID')} Ha` : '-';
+      const safeName = escapeHtml(name);
+      const safeKec = escapeHtml(kecamatan);
+      const safeFclass = escapeHtml(fclass || 'RTH Publik');
+      const safeSumber = escapeHtml(sumber);
+      const safeOsmId = escapeHtml(String(osmId));
 
       return `
         <div style="font-family: 'Inter', system-ui, sans-serif; min-width: 245px; max-width: 300px; padding: 2px;">
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0;">
             <div style="display: flex; align-items: center; gap: 6px;">
               <span style="width: 8px; height: 8px; border-radius: 50%; background-color: ${theme.fillColor}; display: inline-block;"></span>
-              <span style="font-size: 11px; font-weight: 600; color: #334155;">${theme.label}</span>
+              <span style="font-size: 11px; font-weight: 600; color: #334155;">${escapeHtml(theme.label)}</span>
             </div>
-            <span style="font-size: 10px; padding: 1px 6px; border-radius: 4px; background: #ecfdf5; color: #047857; font-weight: 600; border: 1px solid #a7f3d0;">Kec. ${kecamatan}</span>
+            <span style="font-size: 10px; padding: 1px 6px; border-radius: 4px; background: #ecfdf5; color: #047857; font-weight: 600; border: 1px solid #a7f3d0;">Kec. ${safeKec}</span>
           </div>
 
-          <h3 style="font-size: 13px; font-weight: 600; color: #0f172a; margin: 0 0 6px 0; line-height: 1.35;">${name}</h3>
+          <h3 style="font-size: 13px; font-weight: 600; color: #0f172a; margin: 0 0 6px 0; line-height: 1.35;">${safeName}</h3>
 
           <div style="display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #475569;">
             <div style="display: flex; justify-content: space-between;">
               <span style="color: #64748b;">Kecamatan:</span>
-              <span style="font-weight: 600; color: #0f172a;">${kecamatan}, Surabaya</span>
+              <span style="font-weight: 600; color: #0f172a;">${safeKec}, Surabaya</span>
             </div>
             <div style="display: flex; justify-content: space-between;">
               <span style="color: #64748b;">Estimasi luas:</span>
@@ -438,14 +542,14 @@ export default function LeafletMap({
             </div>
             <div style="display: flex; justify-content: space-between;">
               <span style="color: #64748b;">Klasifikasi:</span>
-              <span style="font-weight: 500; color: #1e293b;">${fclass || 'RTH Publik'}</span>
+              <span style="font-weight: 500; color: #1e293b;">${safeFclass}</span>
             </div>
             <div style="display: flex; justify-content: space-between;">
               <span style="color: #64748b;">Sumber:</span>
-              <span style="font-weight: 500; color: #1e293b;">${sumber}</span>
+              <span style="font-weight: 500; color: #1e293b;">${safeSumber}</span>
             </div>
             <div style="margin-top: 4px; padding-top: 5px; border-top: 1px solid #f1f5f9;">
-              <code style="display: inline-block; background-color: #f8fafc; border: 1px solid #e2e8f0; padding: 1px 5px; border-radius: 4px; font-size: 9.5px; color: #334155;">id:${osmId}</code>
+              <code style="display: inline-block; background-color: #f8fafc; border: 1px solid #e2e8f0; padding: 1px 5px; border-radius: 4px; font-size: 9.5px; color: #334155;">id:${safeOsmId}</code>
             </div>
           </div>
         </div>
@@ -532,7 +636,7 @@ export default function LeafletMap({
       const meta = STATUS_META[status];
 
       return {
-        color: isSelected ? '#0f172a' : isSatellite ? '#ffffff' : '#ffffff',
+        color: isSelected ? '#0f172a' : '#ffffff',
         weight: isSelected ? 3 : 1.3,
         opacity: isSelected ? 1 : 0.9,
         fillColor: meta.fillColor,
@@ -560,10 +664,10 @@ export default function LeafletMap({
         <div style="font-family: 'Inter', system-ui, sans-serif; min-width: 210px; padding: 3px 2px;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:5px; padding-bottom:4px; border-bottom:1px solid #e2e8f0;">
             <div>
-              <strong style="font-size:12.5px; color:#0f172a; display:block;">Kec. ${analysis.kecamatan}</strong>
-              <span style="font-size:10px; color:#64748b;">${analysis.wilayah} · ${analysis.jumlah_kelurahan || 0} Kel</span>
+              <strong style="font-size:12.5px; color:#0f172a; display:block;">Kec. ${escapeHtml(analysis.kecamatan)}</strong>
+              <span style="font-size:10px; color:#64748b;">${escapeHtml(analysis.wilayah)} · ${analysis.jumlah_kelurahan || 0} Kel</span>
             </div>
-            <span style="font-size:10px; font-weight:700; color:${meta.color}; background:${meta.fillColor}20; border:1px solid ${meta.fillColor}40; padding:1px 6px; border-radius:99px;">${meta.shortLabel}</span>
+            <span style="font-size:10px; font-weight:700; color:${meta.color}; background:${meta.fillColor}20; border:1px solid ${meta.fillColor}40; padding:1px 6px; border-radius:99px;">${escapeHtml(meta.shortLabel)}</span>
           </div>
           <div style="font-size:11px; color:#334155; line-height:1.5;">
             <div style="display:flex; justify-content:space-between; gap:10px;">
@@ -619,46 +723,47 @@ export default function LeafletMap({
     [analysisMap, choroplethMode, getKecamatanStyle, onSelectKecamatan]
   );
 
-  // Clean cartographic labels for each Kecamatan (visible at zoom >= 12)
   const kecamatanLabelMarkers = useMemo(() => {
-    if (!showLabels || !showBoundaries || currentZoom < 12) return null;
-    return analysisList.map((a) => {
-      const isSelected = selectedKecamatan === a.kecamatan;
-      const valText =
-        choroplethMode === 'permen_kapita'
-          ? `${a.rthPerKapitaM2.toLocaleString('id-ID')} m²`
-          : `${a.persenRth.toLocaleString('id-ID')}%`;
-      const icon = L.divIcon({
-        className: 'kec-map-label',
-        html: `<div class="kec-label-pill ${isSelected ? 'kec-label-selected' : ''}">
-          <span>${a.kecamatan}</span>
-          ${currentZoom >= 13 || isSelected ? `<span class="kec-label-val">${valText}</span>` : ''}
-        </div>`,
-        iconSize: [0, 0],
-        iconAnchor: [0, 0],
+    if (!showLabels || !showBoundaries) return null;
+    return analysisList
+      .filter((a) => currentZoom >= 12 || selectedKecamatan === a.kecamatan)
+      .map((a) => {
+        const isSelected = selectedKecamatan === a.kecamatan;
+        const valText =
+          choroplethMode === 'permen_kapita'
+            ? `${a.rthPerKapitaM2.toLocaleString('id-ID')} m²`
+            : `${a.persenRth.toLocaleString('id-ID')}%`;
+        const icon = L.divIcon({
+          className: 'kec-map-label',
+          html: `<div class="kec-label-pill ${isSelected ? 'kec-label-selected' : ''}">
+            <span>${escapeHtml(a.kecamatan)}</span>
+            ${currentZoom >= 13 || isSelected ? `<span class="kec-label-val">${valText}</span>` : ''}
+          </div>`,
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
+        });
+        return (
+          <Marker
+            key={`lbl-${a.kecamatan}-${isSelected}-${choroplethMode}-${currentZoom >= 13}`}
+            position={[a.center_lat, a.center_lng]}
+            icon={icon}
+            interactive={false}
+          />
+        );
       });
-      return (
-        <Marker
-          key={`lbl-${a.kecamatan}-${isSelected}-${choroplethMode}-${currentZoom >= 13}`}
-          position={[a.center_lat, a.center_lng]}
-          icon={icon}
-          interactive={false}
-        />
-      );
-    });
   }, [analysisList, showLabels, showBoundaries, currentZoom, selectedKecamatan, choroplethMode]);
 
   return (
     <div className="relative w-full h-full min-h-[400px]">
       {fetchError && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[1000] bg-red-700 text-white text-xs px-3.5 py-1.5 rounded-lg border border-red-800 shadow-md">
+        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-[1000] bg-red-700 text-white text-xs px-3.5 py-1.5 rounded-lg border border-red-800 shadow-md">
           Perhatian: {fetchError}
         </div>
       )}
 
       <MapContainer
-        center={DEFAULT_CENTER}
-        zoom={DEFAULT_ZOOM}
+        center={initialView.center}
+        zoom={initialView.zoom}
         minZoom={MIN_ZOOM}
         maxZoom={MAX_ZOOM}
         maxBounds={SURABAYA_BOUNDS}
@@ -680,17 +785,18 @@ export default function LeafletMap({
         />
         <ScaleControl position="bottomright" imperial={false} />
 
-        {/* Verified API-key-free Basemaps (Esri ArcGIS Public Tiles) */}
         {activeBasemap === 'canvas' && (
           <>
             <TileLayer
               attribution="Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ"
               url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"
-              maxZoom={16}
+              maxNativeZoom={16}
+              maxZoom={18}
             />
             <TileLayer
               url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
-              maxZoom={16}
+              maxNativeZoom={16}
+              maxZoom={18}
               opacity={0.75}
             />
           </>
@@ -725,6 +831,27 @@ export default function LeafletMap({
             style={(feature) => getKecamatanStyle(feature as Feature)}
             onEachFeature={bindKecamatanEvents}
           />
+        ) : null}
+
+        {/* Service Area Buffer Layer (Permen PU 05/2008: 300m RW / 500m Kelurahan) */}
+        {serviceRadius > 0 && tamanCentroids.length > 0 ? (
+          <LayerGroup key={`buffer-${serviceRadius}-${selectedKecamatan}`}>
+            {tamanCentroids.map((pt) => (
+              <Circle
+                key={pt.key}
+                center={pt.center}
+                radius={serviceRadius}
+                interactive={false}
+                pathOptions={{
+                  color: '#059669',
+                  weight: 1,
+                  dashArray: '3 3',
+                  fillColor: '#10b981',
+                  fillOpacity: 0.14,
+                }}
+              />
+            ))}
+          </LayerGroup>
         ) : null}
 
         {/* RTH Layer 1: Taman Kota & Alun-Alun */}
@@ -799,14 +926,15 @@ export default function LeafletMap({
           />
         ) : null}
 
-        {/* Kecamatan Cartographic Labels */}
         {kecamatanLabelMarkers}
       </MapContainer>
 
-      {/* Top-Left Crisp Light Zoom Controls */}
+      {/* Top-Left Zoom Controls (below search bar on mobile, beside sidebar on desktop) */}
       <div
         className={`absolute z-[900] pointer-events-auto transition-all duration-300 ease-out ${
-          isSidebarOpen ? 'top-4 left-4 md:left-[412px]' : 'top-16 left-4'
+          isSidebarOpen
+            ? 'top-16 left-3 md:top-4 md:left-[412px]'
+            : 'top-16 left-3 md:top-16 md:left-4'
         }`}
       >
         <div className="flex flex-col bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl shadow-[0_4px_16px_rgba(15,23,42,0.08)] overflow-hidden">
@@ -840,19 +968,20 @@ export default function LeafletMap({
         </div>
       </div>
 
-      {/* Top-Right Crisp Light Layers, Choropleth & Legend Panel */}
-      <div className="absolute top-4 right-4 z-[900] pointer-events-auto">
+      {/* Top-Right Layers, Choropleth, Service Area Buffer & Legend Panel */}
+      <div className="absolute top-3 right-3 md:top-4 md:right-4 z-[900] pointer-events-auto">
         {isPanelCollapsed ? (
           <button
             onClick={() => setIsPanelCollapsed(false)}
-            className="flex items-center gap-2 px-3.5 py-2 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl shadow-[0_4px_16px_rgba(15,23,42,0.08)] text-xs font-semibold text-slate-800 hover:bg-white transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-2 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl shadow-[0_4px_16px_rgba(15,23,42,0.08)] text-xs font-semibold text-slate-800 hover:bg-white transition-colors cursor-pointer"
           >
             <Layers className="w-3.5 h-3.5 text-emerald-700" />
-            <span>Peta &amp; Legenda</span>
+            <span className="hidden sm:inline">Peta &amp; Legenda</span>
+            <span className="sm:hidden">Legenda</span>
             <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
           </button>
         ) : (
-          <div className="w-[calc(100vw-32px)] sm:w-76 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-[0_10px_30px_rgba(15,23,42,0.10)] overflow-hidden text-xs text-slate-800">
+          <div className="w-[calc(100vw-24px)] sm:w-76 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-[0_10px_30px_rgba(15,23,42,0.10)] overflow-hidden text-xs text-slate-800">
             <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-200/80 bg-slate-50/70">
               <div className="flex items-center gap-2">
                 <Layers className="w-3.5 h-3.5 text-emerald-700" />
@@ -907,7 +1036,7 @@ export default function LeafletMap({
                 </div>
 
                 {choroplethMode !== 'none' && (
-                  <div className="mt-2.5 grid grid-cols-2 gap-1.5 text-[10.5px] p-2 rounded-lg bg-slate-50 border border-slate-200/70">
+                  <div className="mt-2 grid grid-cols-2 gap-1.5 text-[10.5px] p-2 rounded-lg bg-slate-50 border border-slate-200/70">
                     <div className="flex items-center gap-1.5">
                       <span className="w-3 h-3 rounded-sm bg-[#10b981] flex-shrink-0 border border-emerald-700/20" />
                       <span className="text-slate-700 font-medium">
@@ -933,6 +1062,43 @@ export default function LeafletMap({
                       </span>
                     </div>
                   </div>
+                )}
+              </div>
+
+              {/* Service Area Buffer Toggle (Permen PU 05/2008) */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600">
+                    <Radar className="w-3 h-3 text-emerald-700" />
+                    Radius Jangkauan Taman
+                  </span>
+                  <span className="text-[10px] font-mono text-slate-500">Permen PU 05/08</span>
+                </div>
+                <div className="grid grid-cols-3 p-0.5 bg-slate-100 rounded-lg border border-slate-200/70">
+                  {(
+                    [
+                      { val: 0, label: 'Mati' },
+                      { val: 300, label: '300m RW' },
+                      { val: 500, label: '500m Kel' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.val}
+                      onClick={() => setServiceRadius(opt.val)}
+                      className={`py-1.5 px-1.5 text-[11px] rounded-md transition-all text-center cursor-pointer ${
+                        serviceRadius === opt.val
+                          ? 'bg-white text-emerald-800 shadow-sm font-semibold'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                {serviceRadius > 0 && (
+                  <p className="mt-1.5 text-[10px] text-emerald-800 bg-emerald-50 border border-emerald-200/80 rounded-md px-2 py-1 leading-snug">
+                    Lingkaran hijau = cakupan <b>{tamanCentroids.length} taman</b> ({serviceRadius} m). Area di luar lingkaran menunjukkan <b>blank spot</b> layanan taman.
+                  </p>
                 )}
               </div>
 
